@@ -1,0 +1,383 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Bus Warning Sightlines</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600;700;800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE work tool, calm and exact, like an engineering mock-up
+   IDEA a transit test street: one bus, one rider, one passing car, seen through each person's eyes
+   PICTURE the live 3D street scene filling the left of the screen, warnings flashing on the bus
+   COLOUR transit green #00463c header, lime-white #e6f5c8, coral #ff6f59 only for live warnings
+   TYPE Inter Tight 700 for titles and figures, Inter for text
+   LAYOUT laptop: scene left at full height, control column right; phone: title, scene, controls */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0e1513);--ink:light-dark(#10201c,#e8efe9);--soft:light-dark(#4d5e59,#a9b8b2);--line:light-dark(#dbe3df,#26342f);--panel:light-dark(#f5f8f3,#121d1a);--chip:light-dark(#ffffff,#1a2824);--green:#00463c;--lime:#e6f5c8;--coral:#ff6f59;--ok:light-dark(#0d6b4f,#86dcb6);--mid:light-dark(#8a5a00,#f2c46b);--bad:light-dark(#b8321e,#ff8f7d)}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0}
+body{display:flex;flex-direction:column;background:var(--bg);color:var(--ink);font:15px/1.5 Inter,system-ui,sans-serif;overflow:hidden}
+header{background:var(--green);color:#fff;padding:14px max(2vw,16px);display:flex;align-items:baseline;gap:6px 18px;flex-wrap:wrap}
+h1{font:700 clamp(20px,2.2vw,28px)/1.1 "Inter Tight",Arial,sans-serif;letter-spacing:-.02em;margin:0}
+header p{margin:0;color:var(--lime);font-size:14px}
+main{flex:1;display:grid;grid-template-columns:minmax(0,1fr) 370px;min-height:0}
+.left{display:flex;flex-direction:column;min-height:0}
+#stage{position:relative;flex:1;min-height:0;background:#cfdfe3;overflow:hidden}
+#stage canvas{display:block;width:100%;height:100%;touch-action:none}
+.views{position:absolute;top:12px;left:12px;display:flex;flex-wrap:wrap;gap:4px;background:rgba(8,22,18,.78);padding:4px;border-radius:12px;max-width:calc(100% - 24px)}
+.views button{font:600 14px Inter,sans-serif;color:#dfe9e4;background:transparent;border:0;border-radius:9px;padding:0 14px;min-height:40px;cursor:pointer}
+.views button[aria-pressed=true]{background:var(--lime);color:var(--green)}
+.views button:focus-visible,.seg button:focus-visible,.play:focus-visible,.reset:focus-visible{outline:3px solid var(--coral);outline-offset:2px}
+#pill{position:absolute;top:12px;right:12px;font:700 15px "Inter Tight",Arial,sans-serif;padding:9px 14px;border-radius:999px;background:rgba(8,22,18,.78);color:#dfe9e4;white-space:nowrap}
+#pill.on{background:var(--coral);color:#2a0b05}
+#pill.drv{background:var(--lime);color:var(--green)}
+#hint{position:absolute;left:12px;bottom:12px;right:12px;color:#fff;font-size:13px;pointer-events:none}
+#hint span{background:rgba(8,22,18,.66);padding:5px 9px;border-radius:7px;display:inline-block}
+.transport{display:flex;align-items:center;gap:14px;padding:10px 16px;border-top:1px solid var(--line);background:var(--bg)}
+.play{font:700 15px "Inter Tight",Arial,sans-serif;background:var(--green);color:#fff;border:0;border-radius:10px;min-height:44px;min-width:92px;padding:0 16px;cursor:pointer}
+.transport input{flex:1}
+.tval{font:600 15px "Inter Tight",Arial,sans-serif;font-variant-numeric:tabular-nums;white-space:nowrap;width:5.5em;text-align:right}
+aside{overflow-y:auto;border-left:1px solid var(--line);background:var(--panel);padding:16px 18px 28px}
+section{padding:14px 0;border-bottom:1px solid var(--line)}
+section:last-child{border-bottom:0}
+h2{font:700 17px/1.2 "Inter Tight",Arial,sans-serif;margin:0 0 10px;letter-spacing:-.01em}
+.seg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;background:var(--chip);border:1px solid var(--line);border-radius:11px;padding:4px}
+.seg button{font:600 14px Inter,sans-serif;color:var(--ink);background:transparent;border:0;border-radius:8px;min-height:40px;cursor:pointer}
+.seg button[aria-pressed=true]{background:var(--green);color:#fff}
+.row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;align-items:center;margin:10px 0 2px}
+.row label{font-weight:500}
+.row output{font:600 15px "Inter Tight",Arial,sans-serif;font-variant-numeric:tabular-nums;white-space:nowrap}
+.row input{grid-column:1/-1}
+input[type=range]{width:100%;height:30px;accent-color:#00463c;cursor:pointer}
+.note{color:var(--soft);font-size:13px;margin:4px 0 0}
+.checks{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px 12px}
+.checks label{display:flex;align-items:center;gap:8px;min-height:36px;cursor:pointer}
+.checks input{width:20px;height:20px;accent-color:#00463c;flex:none}
+.m{display:grid;grid-template-columns:minmax(0,1fr);gap:3px;padding:9px 0;border-top:1px solid var(--line)}
+.m:first-of-type{border-top:0}
+.m b{font-weight:600}
+.m span{font-size:14px}
+.ok{color:var(--ok)}.mid{color:var(--mid)}.bad{color:var(--bad)}
+.big{font:700 26px/1.1 "Inter Tight",Arial,sans-serif;letter-spacing:-.01em;margin:2px 0 4px}
+.reset{font:600 14px Inter,sans-serif;background:var(--chip);color:var(--ink);border:1px solid var(--line);border-radius:10px;min-height:44px;padding:0 14px;cursor:pointer;margin-top:12px}
+@media(max-width:820px){html,body{height:auto}body{overflow:auto}main{display:block}#stage{flex:none;height:62vh;min-height:330px}aside{border-left:0;overflow:visible}.transport{position:sticky;bottom:0;z-index:2}}
+@media(prefers-reduced-motion:reduce){*{scroll-behavior:auto}}
+</style>
+</head>
+<body>
+<header>
+<h1>Bus crossing warning model</h1>
+<p>A rider steps out in front of a stopped bus while a car pulls out to pass. US right-hand traffic.</p>
+</header>
+<main>
+<div class="left">
+<div id="stage">
+<div class="views" role="group" aria-label="Camera view">
+<button data-view="overview" aria-pressed="true">Overview</button>
+<button data-view="car" aria-pressed="false">Passing driver</button>
+<button data-view="rider" aria-pressed="false">Rider</button>
+<button data-view="busdriver" aria-pressed="false">Bus driver</button>
+</div>
+<div id="pill">No warning</div>
+<div id="hint"><span id="hintText">Drag to orbit, scroll or pinch to zoom.</span></div>
+</div>
+<div class="transport">
+<button class="play" id="play">Play</button>
+<input type="range" id="time" min="0" max="10" step="0.01" value="3.2" aria-label="Scenario time">
+<span class="tval" id="tval">3.2 s</span>
+</div>
+</div>
+<aside>
+<section>
+<h2>Scenario</h2>
+<div class="seg" role="group" aria-label="Scenario">
+<button data-sc="rider" aria-pressed="false">Rider only</button>
+<button data-sc="car" aria-pressed="false">Car only</button>
+<button data-sc="both" aria-pressed="true">Both</button>
+</div>
+<p class="note">The bus driver’s windshield sign and chime go off whenever someone is in front of the bus. The outside signs go off only when a rider is in front and a car is passing at the same time.</p>
+</section>
+<section>
+<h2>Display</h2>
+<div class="checks">
+<label><input type="checkbox" id="zones">Sensor zones</label>
+<label><input type="checkbox" id="night">Night</label>
+<label><input type="checkbox" id="sound">Sound</label>
+</div>
+<p class="note">A to-scale concept model of a typical 40 ft (12.2 m) transit bus.</p>
+</section>
+</aside>
+</main>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script>
+(()=>{
+const $=id=>document.getElementById(id);
+const DEF={armLen:0.5,armAng:90,faceAng:-90,signH:1.0,rearH:1.6,range:35,mph:25,zones:true,night:false,dbl:false,sound:true};
+const S={...DEF,scenario:'both',t:3.2,playing:false,view:'overview'};
+const V3=THREE.Vector3;
+const BL=12.2,BW=2.59,FX=BL/2,RX=-BL/2,HZ=BW/2;
+const LANE2=-3.65,CROSS_X=7.0,T_CAR=5.6,T_END=10,PSPD=1.3,P_DELAY=0.3;
+const FRONT_DEPTH=3.0,ZONE_FAR=9.0;
+
+/* renderer and scene */
+const stage=$('stage');
+const renderer=new THREE.WebGLRenderer({antialias:true});
+renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,2));
+renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+renderer.outputEncoding=THREE.sRGBEncoding;
+stage.prepend(renderer.domElement);
+const scene=new THREE.Scene();
+const cam=new THREE.PerspectiveCamera(55,1,0.05,500);
+cam.position.set(-24,10,-17);
+const controls=new THREE.OrbitControls(cam,renderer.domElement);
+controls.target.set(1,1,-1.5);controls.enableDamping=true;controls.maxPolarAngle=Math.PI/2-0.04;controls.minDistance=3;controls.maxDistance=90;
+const hemi=new THREE.HemisphereLight(0xf2f7ff,0x5a5f58,0.8);scene.add(hemi);
+const sun=new THREE.DirectionalLight(0xfff6e8,0.95);sun.position.set(-18,32,20);sun.castShadow=true;
+sun.shadow.mapSize.set(2048,2048);Object.assign(sun.shadow.camera,{left:-45,right:45,top:28,bottom:-28,near:1,far:110});sun.shadow.bias=-0.0004;
+scene.add(sun);
+
+const M=(c,o={})=>new THREE.MeshStandardMaterial({color:c,roughness:0.8,metalness:0.04,...o});
+const mesh=(geo,mat,x,y,z,par)=>{const g=new THREE.Mesh(geo,mat);g.position.set(x,y,z);g.castShadow=true;g.receiveShadow=true;(par||scene).add(g);return g;};
+const box=(w,h,d,mat,x,y,z,par)=>mesh(new THREE.BoxGeometry(w,h,d),mat,x,y,z,par);
+let seed=7;const rnd=()=>(seed=seed*16807%2147483647)/2147483647;
+
+/* street */
+const asphalt=M(0x3b3f41,{roughness:0.95});
+const road=mesh(new THREE.PlaneGeometry(200,14.2),asphalt,0,0,-5.5);road.rotation.x=-Math.PI/2;road.castShadow=false;
+const walkMat=M(0xc9c6bd,{roughness:0.95});
+box(200,0.15,6,walkMat,0,0.075,4.6);box(200,0.15,6,walkMat,0,0.075,-15.6);
+box(200,0.16,0.2,M(0xb3b0a7),0,0.08,1.65);
+const paint=(w,d,col,x,z)=>{const p=new THREE.Mesh(new THREE.PlaneGeometry(w,d),new THREE.MeshBasicMaterial({color:col}));p.rotation.x=-Math.PI/2;p.position.set(x,0.012,z);scene.add(p);};
+for(let x=-96;x<96;x+=9){paint(3,0.12,0xe9e9e2,x,-1.9);paint(3,0.12,0xe9e9e2,x,-8.95);}
+paint(200,0.11,0xe7b416,0,-5.33);paint(200,0.11,0xe7b416,0,-5.52);
+const bmat=[0xb9a58c,0x8f9a92,0xc4b8a6,0x7d8a8f,0xa89482,0x9fa89a];
+for(let x=-90;x<90;){const w=8+rnd()*10,h=7+rnd()*16,c=bmat[Math.floor(rnd()*bmat.length)];box(w,h,7,M(c),x+w/2,h/2,12+rnd()*2);const w2=8+rnd()*10,h2=7+rnd()*16;box(w2,h2,7,M(bmat[Math.floor(rnd()*bmat.length)]),x+w2/2,h2/2,-23-rnd()*2);x+=Math.max(w,w2)+1.5;}
+const trunk=M(0x5b4636),leaf=M(0x3f6b3a);
+for(let x=-84;x<90;x+=14){if(Math.abs(x-2)<6)continue;mesh(new THREE.CylinderGeometry(0.12,0.16,2.4,8),trunk,x,1.35,5.6);mesh(new THREE.SphereGeometry(1.5,14,10),leaf,x,3.4,5.6);}
+/* stop sign and shelter */
+mesh(new THREE.CylinderGeometry(0.04,0.04,2.6,8),M(0x6d7471,{metalness:0.5}),4.0,1.45,2.3);
+box(0.5,0.4,0.04,M(0x00463c),4.0,2.6,2.3);
+box(3.6,0.1,1.6,M(0x2e3a37),0,2.55,4.7);box(3.6,2.3,0.06,new THREE.MeshStandardMaterial({color:0x9fc1c8,transparent:true,opacity:0.35}),0,1.4,5.45);
+for(const x of[-1.7,1.7])box(0.08,2.4,0.08,M(0x2e3a37),x,1.35,5.45);
+
+/* bus */
+const bus=new THREE.Group();scene.add(bus);
+const occ=[];
+const bodyM=M(0xf1f3ee,{roughness:0.45,side:THREE.DoubleSide});
+const darkM=M(0x1e2523,{roughness:0.9,side:THREE.DoubleSide});
+const greenM=M(0x00463c,{side:THREE.DoubleSide});
+const glassM=new THREE.MeshStandardMaterial({color:0x1f3a45,transparent:true,opacity:0.26,roughness:0.08,metalness:0.3,side:THREE.DoubleSide,depthWrite:false});
+const panel=(w,h,mat,x,y,z,ry,isOcc=true)=>{const p=new THREE.Mesh(new THREE.PlaneGeometry(w,h),mat);p.position.set(x,y,z);p.rotation.y=ry||0;p.castShadow=mat!==glassM;p.receiveShadow=true;bus.add(p);if(isOcc)occ.push(p);return p;};
+/* left side (road side) */
+panel(BL,0.9,bodyM,0,0.75,-HZ);panel(BL,1.4,glassM,0,1.9,-HZ,0,false);panel(BL,0.6,bodyM,0,2.9,-HZ);
+panel(BL,0.16,greenM,0,1.12,-HZ-0.006,0,false);
+/* right side (curb side) with front door */
+panel(10.3,0.9,bodyM,-0.95,0.75,HZ);panel(0.7,0.9,bodyM,5.75,0.75,HZ);
+panel(BL,1.4,glassM,0,1.9,HZ,0,false);panel(BL,0.6,bodyM,0,2.9,HZ);
+panel(1.2,2.25,glassM,4.8,1.48,HZ+0.004,0,false);
+panel(10.3,0.16,greenM,-0.95,1.12,HZ+0.006,0,false);
+for(let x=-5.4;x<4.2;x+=1.6){for(const z of[-HZ,HZ]){const b=box(0.12,1.4,0.05,bodyM,x,1.9,z,bus);occ.push(b);}}
+const roof=box(BL,0.12,BW,M(0xe3e6e0),0,3.14,0,bus);occ.push(roof);
+box(BL-0.4,0.02,BW-0.1,M(0x5c6460),0,0.36,0,bus);
+/* front */
+panel(BW,0.8,bodyM,FX,0.7,0,Math.PI/2);panel(BW-0.06,1.65,glassM,FX,1.925,0,Math.PI/2,false);
+const destC=document.createElement('canvas');destC.width=512;destC.height=96;
+const dg=destC.getContext('2d');dg.fillStyle='#111';dg.fillRect(0,0,512,96);dg.fillStyle='#ffb21e';dg.font='700 54px Arial';dg.textBaseline='middle';dg.fillText('12  CAMPUS LOOP',24,50);
+const destTex=new THREE.CanvasTexture(destC);
+panel(BW,0.45,new THREE.MeshBasicMaterial({map:destTex,side:THREE.DoubleSide}),FX,2.975,0,Math.PI/2);
+for(const z of[-0.95,0.95])box(0.05,0.14,0.36,new THREE.MeshStandardMaterial({color:0xfffbe8,emissive:0xfff1c0,emissiveIntensity:0.6}),FX+0.03,0.62,z,bus);
+/* rear */
+panel(BW,2.9,bodyM,RX,1.75,0,Math.PI/2);
+for(const z of[-1.05,1.05])box(0.05,0.3,0.2,new THREE.MeshStandardMaterial({color:0x8a1010,emissive:0x8a1010,emissiveIntensity:0.4}),RX-0.03,0.8,z,bus);
+box(0.22,0.32,BW,M(0x2a3130),FX+0.1,0.45,0,bus);box(0.22,0.32,BW,M(0x2a3130),RX-0.1,0.45,0,bus);
+const wheelG=new THREE.CylinderGeometry(0.5,0.5,0.32,24),tireM=M(0x161a19,{roughness:1});
+for(const x of[3.7,-3.3])for(const z of[-1.08,1.08]){const w=mesh(wheelG,tireM,x,0.5,z,bus);w.rotation.x=Math.PI/2;}
+/* mirrors */
+for(const s of[-1,1]){box(0.04,0.04,0.34,darkM,FX+0.12,2.45,s*(HZ+0.15),bus);box(0.08,0.42,0.2,darkM,FX+0.16,2.25,s*(HZ+0.32),bus);}
+/* cab interior */
+const dash=box(0.5,0.83,BW-0.2,M(0x262d2b),FX-0.27,0.77,0,bus);occ.push(dash);
+box(0.6,0.55,0.6,M(0x334039),5.0,0.62,-0.7,bus);box(0.5,0.12,0.5,M(0x3c4a44),5.0,1.05,-0.7,bus);box(0.1,0.7,0.5,M(0x3c4a44),4.72,1.4,-0.7,bus);
+const wheelR=new THREE.Mesh(new THREE.TorusGeometry(0.24,0.03,8,24),M(0x111));wheelR.position.set(5.55,1.45,-0.7);wheelR.rotation.set(0,Math.PI/2,0.0);wheelR.rotateX(0.5);bus.add(wheelR);
+for(let x=-5.2;x<3.6;x+=1.1)for(const z of[-0.8,0.8])box(0.45,0.5,0.85,M(0x2f6b8f),x,0.65,z,bus);
+const busDriver=new THREE.Group();bus.add(busDriver);
+mesh(new THREE.CylinderGeometry(0.2,0.2,0.6,12),M(0x2b3b4f),5.0,1.45,-0.7,busDriver);mesh(new THREE.SphereGeometry(0.12,14,10),M(0xc69a7a),5.05,1.9,-0.7,busDriver);
+
+/* sign textures */
+const texs=[];
+const makeTex=(w,h,lines,lit)=>{const c=document.createElement('canvas');c.width=w;c.height=h;const t=new THREE.CanvasTexture(c);t.anisotropy=8;t.encoding=THREE.sRGBEncoding;
+ const draw=()=>{const g=c.getContext('2d');g.fillStyle=lit?'#ff5a2e':'#1c2120';g.fillRect(0,0,w,h);g.strokeStyle=lit?'#fff4ea':'#2b3230';g.lineWidth=12;g.strokeRect(12,12,w-24,h-24);
+  g.fillStyle=lit?'#fffaf3':'#353d3a';g.textAlign='center';g.textBaseline='middle';
+  lines.forEach((ln,i)=>{let fs=ln.size;g.font=`800 ${fs}px "Inter Tight", Arial, sans-serif`;while(g.measureText(ln.text).width>w-70&&fs>20){fs-=2;g.font=`800 ${fs}px "Inter Tight", Arial, sans-serif`;}g.fillText(ln.text,w/2,h*ln.y);});
+  t.needsUpdate=true;};
+ draw();texs.push(draw);return t;};
+const pedLines=[{text:'CAR',size:120,y:0.36},{text:'COMING',size:92,y:0.68}];
+const rearLines=[{text:'PEDESTRIAN',size:88,y:0.38},{text:'CROSSING AHEAD',size:60,y:0.7}];
+const cabLines=[{text:'PERSON',size:110,y:0.36},{text:'IN FRONT',size:84,y:0.7}];
+const T={pedOn:makeTex(512,348,pedLines,true),pedOff:makeTex(512,348,pedLines,false),rearOn:makeTex(512,288,rearLines,true),rearOff:makeTex(512,288,rearLines,false),cabOn:makeTex(512,256,cabLines,true),cabOff:makeTex(512,256,cabLines,false)};
+if(document.fonts&&document.fonts.ready)document.fonts.ready.then(()=>texs.forEach(f=>f()));
+
+/* rider sign on an arm */
+const SW=0.5,SH=0.34;
+const arm=box(1,0.05,0.05,M(0x6f7774,{metalness:0.5}),0,0,0);
+const pedSign=new THREE.Group();scene.add(pedSign);
+const pedFaceM=new THREE.MeshBasicMaterial({map:T.pedOff,toneMapped:false});
+const pedFace=new THREE.Mesh(new THREE.PlaneGeometry(SW,SH),pedFaceM);pedFace.position.z=0.021;pedSign.add(pedFace);
+const pedBackM=new THREE.MeshBasicMaterial({map:T.pedOff,toneMapped:false});
+const pedBackPlain=M(0x59615e);
+const pedBack=new THREE.Mesh(new THREE.PlaneGeometry(SW,SH),pedBackPlain);pedBack.position.z=-0.021;pedBack.rotation.y=Math.PI;pedSign.add(pedBack);
+box(SW+0.04,SH+0.04,0.04,M(0x232a28),0,0,0,pedSign);
+const pedGlow=new THREE.PointLight(0xff6a3a,0,5,2);pedSign.add(pedGlow);pedGlow.position.z=0.3;
+/* driver sign on the rear */
+const RW=0.8,RH=0.45;
+const rearSign=new THREE.Group();scene.add(rearSign);rearSign.rotation.y=-Math.PI/2;
+const rearFaceM=new THREE.MeshBasicMaterial({map:T.rearOff,toneMapped:false});
+const rearFace=new THREE.Mesh(new THREE.PlaneGeometry(RW,RH),rearFaceM);rearFace.position.z=0.021;rearSign.add(rearFace);
+box(RW+0.04,RH+0.04,0.04,M(0x232a28),0,0,0,rearSign);
+const rearGlow=new THREE.PointLight(0xff6a3a,0,6,2);rearSign.add(rearGlow);rearGlow.position.z=0.4;
+/* bus driver sign inside the windshield */
+const CBW=0.4,CBH=0.2;
+const cabSign=new THREE.Group();bus.add(cabSign);cabSign.position.set(FX-0.12,1.36,-0.12);cabSign.rotation.y=-Math.PI/2;
+const cabFaceM=new THREE.MeshBasicMaterial({map:T.cabOff,toneMapped:false});
+const cabFace=new THREE.Mesh(new THREE.PlaneGeometry(CBW,CBH),cabFaceM);cabFace.position.z=0.016;cabSign.add(cabFace);
+box(CBW+0.03,CBH+0.03,0.025,M(0x232a28),0,0,0,cabSign);
+
+/* sensor zones */
+const zoneMat=(c)=>new THREE.MeshBasicMaterial({color:c,transparent:true,opacity:0.16,depthWrite:false});
+const fzM=zoneMat(0x6fe0c0),rzM=zoneMat(0x5fa8ff);
+const fz=new THREE.Mesh(new THREE.PlaneGeometry(FRONT_DEPTH,HZ*2+1.3),fzM);fz.rotation.x=-Math.PI/2;fz.position.set(FX+FRONT_DEPTH/2,0.02,(HZ+(-HZ-1.3))/2);scene.add(fz);
+const rz=new THREE.Mesh(new THREE.PlaneGeometry(1,3.5),rzM);rz.rotation.x=-Math.PI/2;scene.add(rz);
+
+/* passing car */
+const car=new THREE.Group();scene.add(car);const carOcc=[];
+const carM=M(0x0b4f8a,{roughness:0.4,metalness:0.3});
+carOcc.push(box(4.5,0.7,1.82,carM,0,0.6,0,car));
+const cab=box(2.3,0.62,1.62,M(0x1b2a33,{roughness:0.15,metalness:0.4}),-0.35,1.25,0,car);carOcc.push(cab);
+for(const x of[1.4,-1.4])for(const z of[-0.82,0.82]){const w=mesh(new THREE.CylinderGeometry(0.33,0.33,0.24,18),tireM,x,0.33,z,car);w.rotation.x=Math.PI/2;}
+for(const z of[-0.62,0.62])box(0.05,0.14,0.34,new THREE.MeshStandardMaterial({color:0xfffbe8,emissive:0xfff3c8,emissiveIntensity:0.8}),2.26,0.72,z,car);
+/* rider */
+const ped=new THREE.Group();scene.add(ped);
+mesh(new THREE.CylinderGeometry(0.13,0.11,0.86,12),M(0x26303b),0,0.43,0,ped);
+mesh(new THREE.CylinderGeometry(0.21,0.17,0.66,14),M(0xd9a400),0,1.19,0,ped);
+mesh(new THREE.SphereGeometry(0.12,16,12),M(0x8d5f45),0,1.66,0,ped);
+box(0.18,0.42,0.3,M(0x2f5a46),-0.25,1.22,0,ped);
+
+/* motion model, all a function of time */
+const v=()=>S.mph*0.44704;
+const carX=t=>CROSS_X+v()*(t-T_CAR);
+const hasCar=()=>S.scenario!=='rider',hasPed=()=>S.scenario!=='car';
+const carThreat=t=>{if(!hasCar())return false;const x=carX(t);return x>=RX-S.range&&x<=ZONE_FAR;};
+const seg=[{x:4.8,z:2.2},{x:CROSS_X,z:2.2},{x:CROSS_X,z:-1.0},{x:CROSS_X,z:-14}];
+const segLen=[2.2,3.2,13.0];const dA=segLen[0]+segLen[1];
+const tArrive=P_DELAY+dA/PSPD;
+const tThreatEnd=()=>T_CAR+(ZONE_FAR-CROSS_X)/v();
+const holds=()=>S.scenario==='both'&&carThreat(tArrive);
+const pedAt=t=>{
+ if(!hasPed())return{x:1.2,z:3.7,yaw:Math.PI/2,moving:false};
+ let d=Math.max(0,t-P_DELAY)*PSPD;
+ if(holds()&&t>tArrive){const tR=Math.max(tArrive,tThreatEnd()+0.4);d=t<tR?dA:dA+(t-tR)*PSPD;}
+ let i=0,r=d;while(i<2&&r>segLen[i]){r-=segLen[i];i++;}r=Math.min(r,segLen[i]);
+ const a=seg[i],b=seg[i+1],f=r/segLen[i];
+ const moving=t>P_DELAY&&!(holds()&&t>tArrive&&t<Math.max(tArrive,tThreatEnd()+0.4));
+ return{x:a.x+(b.x-a.x)*f,z:a.z+(b.z-a.z)*f,yaw:i===0?0:Math.PI/2,moving};};
+const pedIn=p=>hasPed()&&p.x>=FX&&p.x<=FX+FRONT_DEPTH&&p.z<=HZ&&p.z>=-HZ-1.3;
+const warnAt=t=>pedIn(pedAt(t))&&carThreat(t);
+
+/* geometry of signs from sliders */
+const pivot=new V3();
+function layoutSigns(){
+ pivot.set(FX-0.05,S.signH,-HZ+0.05);
+ const b=S.armAng*Math.PI/180,a=S.faceAng*Math.PI/180;
+ const d=new V3(Math.sin(b),0,-Math.cos(b));
+ arm.visible=S.armLen>0.01;arm.scale.x=Math.max(S.armLen,0.01);
+ arm.position.copy(pivot).addScaledVector(d,S.armLen/2);arm.rotation.y=Math.atan2(-d.z,d.x);
+ pedSign.position.copy(pivot).addScaledVector(d,S.armLen).addScaledVector(new V3(Math.cos(a),0,-Math.sin(a)),0.06);
+ pedSign.rotation.y=Math.atan2(Math.cos(a),-Math.sin(a));
+ rearSign.position.set(RX-0.03,S.rearH,-0.72);
+ pedSign.updateMatrixWorld(true);
+ let minZ=Math.min(-HZ,pedSign.position.z);
+ for(const sx of[-1,1])for(const sy of[-1,1]){const w=pedSign.localToWorld(new V3(sx*(SW/2+0.02),sy*(SH/2+0.02),0));minZ=Math.min(minZ,w.z);}
+ const extra=Math.max(0,-minZ-HZ);
+ pedBack.material=S.dbl?pedBackM:pedBackPlain;
+}
+
+const eyes={car:t=>new V3(carX(t)-0.2,1.2,LANE2-0.4),rider:t=>{const p=pedAt(t);return new V3(p.x,1.62,p.z);},busdriver:()=>new V3(5.15,2.1,-0.7)};
+
+/* views */
+const views={overview:'Drag to orbit, scroll or pinch to zoom.',car:'Passing driver’s seat. Drag to look around.',rider:'Rider’s eye height, 1.62 m. Drag to look around.',busdriver:'Bus driver’s seat, eyes about 2.1 m up. Drag to look around.'};
+const base={car:[0,-0.03],rider:[2.25,-0.12],busdriver:[0.3,-0.5]};
+let yawOff=0,pitchOff=0,saved=null;
+function setView(vw){
+ if(S.view==='overview'&&vw!=='overview')saved={p:cam.position.clone(),t:controls.target.clone()};
+ S.view=vw;yawOff=0;pitchOff=0;controls.enabled=vw==='overview';
+ if(vw==='overview'&&saved){cam.position.copy(saved.p);controls.target.copy(saved.t);}
+ cam.fov=vw==='overview'?55:70;cam.updateProjectionMatrix();
+ document.querySelectorAll('[data-view]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.view===vw));
+ $('hintText').textContent=views[vw];
+}
+function setPov(){
+ const eye=eyes[S.view](S.t);const[by,bp]=base[S.view];const yaw=by+yawOff,pitch=Math.max(-1.3,Math.min(1.2,bp+pitchOff));
+ cam.position.copy(eye);cam.lookAt(eye.x+Math.cos(yaw)*Math.cos(pitch),eye.y+Math.sin(pitch),eye.z-Math.sin(yaw)*Math.cos(pitch));
+}
+let drag=null;
+renderer.domElement.addEventListener('pointerdown',e=>{if(S.view!=='overview'){drag={x:e.clientX,y:e.clientY};renderer.domElement.setPointerCapture(e.pointerId);}});
+renderer.domElement.addEventListener('pointermove',e=>{if(!drag)return;yawOff+=(e.clientX-drag.x)*0.005;pitchOff-=(e.clientY-drag.y)*0.005;drag={x:e.clientX,y:e.clientY};});
+renderer.domElement.addEventListener('pointerup',()=>{drag=null;});
+
+/* sound */
+let actx=null,nextBeep=0;
+let nextChime=0;
+const beep=(f=880,ty='square')=>{if(!actx)return;try{const o=actx.createOscillator(),g=actx.createGain();o.type=ty;o.frequency.value=f;g.gain.setValueAtTime(0.0001,actx.currentTime);g.gain.exponentialRampToValueAtTime(0.06,actx.currentTime+0.01);g.gain.exponentialRampToValueAtTime(0.0001,actx.currentTime+0.14);o.connect(g).connect(actx.destination);o.start();o.stop(actx.currentTime+0.16);}catch(err){}};
+
+/* per-frame state */
+function apply(){
+ const t=S.t;
+ car.visible=hasCar();car.position.set(Math.max(-90,Math.min(90,carX(t))),0,LANE2);
+ const p=pedAt(t);ped.position.set(p.x,p.moving?Math.abs(Math.sin(t*9))*0.03:0,p.z);ped.rotation.y=p.yaw;ped.visible=S.view!=='rider';
+ busDriver.visible=S.view!=='busdriver';
+ const w=warnAt(t);const flash=!S.playing||Math.floor(t*5)%2===0;const lit=w&&flash;const pin=pedIn(p),cth=carThreat(t);
+ cabFaceM.map=pin&&flash?T.cabOn:T.cabOff;
+ pedFaceM.map=lit?T.pedOn:T.pedOff;pedBackM.map=lit?T.pedOn:T.pedOff;rearFaceM.map=lit?T.rearOn:T.rearOff;
+ pedGlow.intensity=lit?(S.night?2.2:0.8):0;rearGlow.intensity=lit?(S.night?2.6:0.9):0;
+ fz.visible=rz.visible=S.zones;fzM.opacity=pin?0.38:0.14;rzM.opacity=cth?0.32:0.12;
+ const zx0=RX-S.range;rz.scale.x=ZONE_FAR-zx0;rz.position.set((zx0+ZONE_FAR)/2,0.021,LANE2);
+ const pill=$('pill');pill.textContent=w?'Warnings on':pin?'Bus driver alerted':cth?'Car approaching, no rider':'No warning';pill.classList.toggle('on',w);pill.classList.toggle('drv',pin&&!w);
+ $('tval').textContent=t.toFixed(1)+' s';
+ if(S.playing&&S.sound){const now=performance.now();if(pin&&now>nextChime){beep(523,'sine');setTimeout(()=>beep(659,'sine'),160);nextChime=now+1000;}if(w&&now>nextBeep){beep();nextBeep=now+400;}}
+}
+function setNight(){
+ const n=S.night;const sky=n?0x0d1623:0xd7e6ea;scene.background=new THREE.Color(sky);scene.fog=new THREE.Fog(sky,60,180);
+ hemi.intensity=n?0.18:0.8;sun.intensity=n?0.12:0.95;sun.color.set(n?0x9fb4ff:0xfff6e8);
+}
+
+/* controls wiring */
+function syncInputs(){for(const k of['zones','night','sound'])$(k).checked=S[k];}
+for(const k of['zones','night','sound'])$(k).addEventListener('change',e=>{S[k]=e.target.checked;if(k==='night')setNight();});
+document.querySelectorAll('[data-sc]').forEach(b=>b.addEventListener('click',()=>{S.scenario=b.dataset.sc;document.querySelectorAll('[data-sc]').forEach(x=>x.setAttribute('aria-pressed',x===b));}));
+document.querySelectorAll('[data-view]').forEach(b=>b.addEventListener('click',()=>setView(b.dataset.view)));
+const syncPlay=()=>{$('play').textContent=S.playing?'Pause':'Play';};
+$('play').addEventListener('click',()=>{
+ if(!actx){try{actx=new (window.AudioContext||window.webkitAudioContext)();}catch(err){actx=null;}}
+ if(actx&&actx.state==='suspended')actx.resume().catch(()=>{});
+ if(!S.playing&&S.t>=T_END-0.01)S.t=0;S.playing=!S.playing;syncPlay();});
+$('time').addEventListener('input',e=>{S.t=+e.target.value;S.playing=false;syncPlay();});
+
+/* sizing and loop */
+const fit=()=>{const w=stage.clientWidth,h=stage.clientHeight;if(!w||!h)return;renderer.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix();};
+const sizer=new ResizeObserver(fit);sizer.observe(stage);
+syncInputs();setNight();layoutSigns();fit();
+let last=performance.now();
+function frame(now){
+ const dt=Math.min(0.05,(now-last)/1000);last=now;
+ if(S.playing){S.t+=dt;if(S.t>=T_END){S.t=T_END;S.playing=false;syncPlay();}$('time').value=S.t;}
+ apply();
+ if(S.view==='overview')controls.update();else setPov();
+ renderer.render(scene,cam);requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>
